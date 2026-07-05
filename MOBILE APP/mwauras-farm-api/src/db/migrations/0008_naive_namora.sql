@@ -1,0 +1,1 @@
+ALTER TABLE `flock` ADD `store_id` varchar(36);

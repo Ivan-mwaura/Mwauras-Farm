@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:mwaurasfarm.lovable.app)",
+      "WebFetch(domain:docs.expo.dev)"
+    ]
+  }
+}

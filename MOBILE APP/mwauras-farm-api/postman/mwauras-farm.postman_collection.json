@@ -1,0 +1,607 @@
+{
+  "info": {
+    "_postman_id": "mwauras-farm-api-collection",
+    "name": "Mwaura's Farm API",
+    "description": "Backend REST API for Mwaura's Farm. Grows module by module. Run 'Auth > Login' first — it stores {{token}} and {{refreshToken}} into the environment; every other request uses {{token}} as a bearer.\n\nPhase 1 (Accounting core): post documents → balanced journals → trial balance / ledger / sub-ledger.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('token + user', () => { pm.expect(d.token).to.be.a('string'); pm.expect(d.user).to.have.property('id'); });",
+                  "if (d.token) pm.environment.set('token', d.token);",
+                  "if (d.refreshToken) pm.environment.set('refreshToken', d.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"{{ownerPassword}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "Refresh token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "if (d.token) pm.environment.set('token', d.token);",
+                  "if (d.refreshToken) pm.environment.set('refreshToken', d.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/refresh", "host": ["{{baseUrl}}"], "path": ["auth", "refresh"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Master Data",
+      "item": [
+        { "name": "Accounts (chart)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/accounts", "host": ["{{baseUrl}}"], "path": ["accounts"] } } },
+        { "name": "Cost centres", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/cost-centres", "host": ["{{baseUrl}}"], "path": ["cost-centres"] } } },
+        { "name": "Partners", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/partners?kind=customer", "host": ["{{baseUrl}}"], "path": ["partners"], "query": [{ "key": "kind", "value": "customer" }] } } },
+        { "name": "Partner statement", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/partners/{{customerId}}/statement", "host": ["{{baseUrl}}"], "path": ["partners", "{{customerId}}", "statement"] } } },
+        { "name": "Partner aging", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/partners/{{customerId}}/aging", "host": ["{{baseUrl}}"], "path": ["partners", "{{customerId}}", "aging"] } } },
+        {
+          "name": "Create partner",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Highland Dairy Co-op\",\n  \"kind\": \"customer\",\n  \"phone\": \"+254700555666\"\n}" },
+            "url": { "raw": "{{baseUrl}}/partners", "host": ["{{baseUrl}}"], "path": ["partners"] }
+          }
+        },
+        { "name": "Items", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/items", "host": ["{{baseUrl}}"], "path": ["items"] } } },
+        {
+          "name": "Create item",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json();", "pm.test('201', () => pm.expect(d.id).to.be.a('string'));", "if (d.id) pm.environment.set('itemId', d.id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"sku\": \"HONEY-KG\",\n  \"name\": \"Honey (kg)\",\n  \"kind\": \"product\",\n  \"itemGroupId\": \"ig-products\",\n  \"uomGroupId\": \"u-each\",\n  \"baseUom\": \"kg\",\n  \"priceMinor\": 80000,\n  \"trackBatches\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/items", "host": ["{{baseUrl}}"], "path": ["items"] }
+          }
+        },
+        { "name": "Update item", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"priceMinor\": 90000\n}" }, "url": { "raw": "{{baseUrl}}/items/{{itemId}}", "host": ["{{baseUrl}}"], "path": ["items", "{{itemId}}"] } } },
+        { "name": "Delete item", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/items/{{itemId}}", "host": ["{{baseUrl}}"], "path": ["items", "{{itemId}}"] } } },
+        { "name": "Item groups", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/item-groups", "host": ["{{baseUrl}}"], "path": ["item-groups"] } } },
+        {
+          "name": "Create GL rule",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Milk sales income\",\n  \"role\": \"income\",\n  \"itemGroupId\": \"ig-products\",\n  \"accountId\": \"acc-4010\"\n}" },
+            "url": { "raw": "{{baseUrl}}/gl-rules", "host": ["{{baseUrl}}"], "path": ["gl-rules"] }
+          }
+        },
+        { "name": "GL rules", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/gl-rules", "host": ["{{baseUrl}}"], "path": ["gl-rules"] } } },
+        { "name": "Stores", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/stores", "host": ["{{baseUrl}}"], "path": ["stores"] } } },
+        { "name": "UoM groups", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/uom-groups", "host": ["{{baseUrl}}"], "path": ["uom-groups"] } } },
+        { "name": "Dimensions", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/dimensions", "host": ["{{baseUrl}}"], "path": ["dimensions"] } } },
+        { "name": "BOMs", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/boms", "host": ["{{baseUrl}}"], "path": ["boms"] } } },
+        {
+          "name": "Create BOM",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Layer ration mix\",\n  \"outputItemId\": \"i-layermash\",\n  \"lines\": [ { \"itemId\": \"i-dairymeal\", \"qtyMilli\": 500 } ]\n}" },
+            "url": { "raw": "{{baseUrl}}/boms", "host": ["{{baseUrl}}"], "path": ["boms"] }
+          }
+        },
+        { "name": "Users", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/users", "host": ["{{baseUrl}}"], "path": ["users"] } } },
+        {
+          "name": "Create user (default password farm1234)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Jane Clerk\",\n  \"email\": \"jane@mwaurasfarm.co.ke\",\n  \"role\": \"clerk\"\n}" },
+            "url": { "raw": "{{baseUrl}}/users", "host": ["{{baseUrl}}"], "path": ["users"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventory (FIFO)",
+      "item": [
+        {
+          "name": "Receive stock (GRPO)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"GRPO\",\n  \"numberPrefix\": \"GRN\",\n  \"date\": 1782200000000,\n  \"partnerId\": \"{{supplierId}}\",\n  \"storeId\": \"{{feedStoreId}}\",\n  \"totalMinor\": 720000,\n  \"memo\": \"100kg layer mash\",\n  \"lines\": [\n    { \"itemId\": \"{{feedItemId}}\", \"costCentreId\": \"{{costCentreId}}\", \"qtyMilli\": 100000, \"unitPriceMinor\": 7200, \"amountMinor\": 720000 }\n  ]\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Issue stock (FIFO cost)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json();", "pm.test('posts at FIFO cost', () => pm.expect(d.totalMinor).to.be.above(0));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"GOODS_ISSUE\",\n  \"numberPrefix\": \"ISS\",\n  \"date\": 1782300000000,\n  \"storeId\": \"{{feedStoreId}}\",\n  \"costCentreId\": \"{{costCentreId}}\",\n  \"totalMinor\": 0,\n  \"memo\": \"Issue feed to layers\",\n  \"lines\": [\n    { \"itemId\": \"{{feedItemId}}\", \"qtyMilli\": 350000, \"costCentreId\": \"{{costCentreId}}\", \"unitPriceMinor\": 0, \"amountMinor\": 0 }\n  ]\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        { "name": "Stock batches (layer mash)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/stock/batches?itemId={{feedItemId}}", "host": ["{{baseUrl}}"], "path": ["stock", "batches"], "query": [{ "key": "itemId", "value": "{{feedItemId}}" }] } } },
+        { "name": "Stock movements", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/stock/movements?itemId={{feedItemId}}", "host": ["{{baseUrl}}"], "path": ["stock", "movements"], "query": [{ "key": "itemId", "value": "{{feedItemId}}" }] } } },
+        {
+          "name": "Stock transfer (store → store)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"STOCK_TRANSFER\",\n  \"numberPrefix\": \"TRF\",\n  \"date\": 1782900000000,\n  \"storeId\": \"s-feed\",\n  \"toStoreId\": \"s-main\",\n  \"totalMinor\": 0,\n  \"memo\": \"Move 100kg layer mash\",\n  \"lines\": [ { \"itemId\": \"{{feedItemId}}\", \"qtyMilli\": 100000 } ]\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Stock count (variance adjustment)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"STOCK_AUDIT\",\n  \"numberPrefix\": \"AUD\",\n  \"date\": 1782900000000,\n  \"storeId\": \"s-feed\",\n  \"totalMinor\": 0,\n  \"memo\": \"Physical count\",\n  \"lines\": [ { \"itemId\": \"{{feedItemId}}\", \"qtyMilli\": 350000 } ]\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Production receipt (PROD_RECEIPT)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"PROD_RECEIPT\",\n  \"numberPrefix\": \"PRC\",\n  \"date\": 1782900000000,\n  \"storeId\": \"s-main\",\n  \"costCentreId\": \"cc-herd\",\n  \"totalMinor\": 20000,\n  \"memo\": \"Receive mixed ration into store\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "Record a Sale (A/R invoice)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "pm.test('201 posted', () => pm.expect(d.status).to.eql('posted'));",
+                  "pm.test('journal balances', () => {",
+                  "  const ls = (d.journal && d.journal.lines) || [];",
+                  "  const dr = ls.reduce((s,l)=>s+l.drMinor,0), cr = ls.reduce((s,l)=>s+l.crMinor,0);",
+                  "  pm.expect(dr).to.eql(cr);",
+                  "});",
+                  "if (d.id) pm.environment.set('documentId', d.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"docType\": \"AR_INVOICE\",\n  \"numberPrefix\": \"INV\",\n  \"date\": 1782000000000,\n  \"partnerId\": \"{{customerId}}\",\n  \"costCentreId\": \"{{costCentreId}}\",\n  \"totalMinor\": 6480000,\n  \"memo\": \"Sell 180 trays eggs, cash\",\n  \"lines\": [\n    { \"itemId\": \"i-eggs\", \"costCentreId\": \"{{costCentreId}}\", \"qtyMilli\": 180000, \"unitPriceMinor\": 36000, \"amountMinor\": 6480000 }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Cash sale (auto M-Pesa receipt, closes invoice)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json();", "pm.test('invoice closed by auto-payment', () => pm.expect(d.status).to.eql('closed'));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"AR_INVOICE\",\n  \"numberPrefix\": \"INV\",\n  \"date\": 1782900000000,\n  \"partnerId\": \"{{customerId}}\",\n  \"costCentreId\": \"{{costCentreId}}\",\n  \"totalMinor\": 50000,\n  \"term\": \"cash\",\n  \"method\": \"mpesa\",\n  \"memo\": \"Cash sale — auto settles\",\n  \"lines\": [ { \"itemId\": \"i-eggs\", \"costCentreId\": \"{{costCentreId}}\", \"qtyMilli\": 8000, \"unitPriceMinor\": 6250, \"amountMinor\": 50000 } ]\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Record a Purchase (A/P invoice)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"docType\": \"AP_INVOICE\",\n  \"numberPrefix\": \"BILL\",\n  \"date\": 1782000000000,\n  \"partnerId\": \"{{supplierId}}\",\n  \"costCentreId\": \"{{costCentreId}}\",\n  \"totalMinor\": 17500000,\n  \"memo\": \"50 bags layer mash, on credit\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Purchase Order (memo, no posting)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"PO\",\n  \"numberPrefix\": \"PO\",\n  \"date\": 1782200000000,\n  \"partnerId\": \"{{supplierId}}\",\n  \"totalMinor\": 720000,\n  \"memo\": \"Order 100kg layer mash\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        { "name": "List documents", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/documents?limit=50", "host": ["{{baseUrl}}"], "path": ["documents"], "query": [{ "key": "limit", "value": "50" }, { "key": "type", "value": "AR_INVOICE", "disabled": true }] } } },
+        { "name": "Get document (with journal)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/documents/{{documentId}}", "host": ["{{baseUrl}}"], "path": ["documents", "{{documentId}}"] } } },
+        { "name": "Document flow (relationship map)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/documents/{{documentId}}/flow", "host": ["{{baseUrl}}"], "path": ["documents", "{{documentId}}", "flow"] } } },
+        { "name": "Void document", "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/documents/{{documentId}}/void", "host": ["{{baseUrl}}"], "path": ["documents", "{{documentId}}", "void"] } } }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Receive payment (incoming)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"partnerId\": \"{{customerId}}\",\n  \"date\": 1782100000000,\n  \"amountMinor\": 6480000,\n  \"method\": \"mpesa\",\n  \"direction\": \"incoming\"\n}" },
+            "url": { "raw": "{{baseUrl}}/payments", "host": ["{{baseUrl}}"], "path": ["payments"] }
+          }
+        },
+        {
+          "name": "Pay supplier (outgoing)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"partnerId\": \"{{supplierId}}\",\n  \"date\": 1782100000000,\n  \"amountMinor\": 10000000,\n  \"method\": \"cash\",\n  \"direction\": \"outgoing\"\n}" },
+            "url": { "raw": "{{baseUrl}}/payments", "host": ["{{baseUrl}}"], "path": ["payments"] }
+          }
+        },
+        {
+          "name": "Receive payment ALLOCATED to invoice",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"partnerId\": \"{{customerId}}\",\n  \"date\": 1782900000000,\n  \"amountMinor\": 60000,\n  \"method\": \"mpesa\",\n  \"direction\": \"incoming\",\n  \"allocations\": [ { \"invoiceId\": \"{{invoiceId}}\", \"amountMinor\": 60000 } ]\n}" },
+            "url": { "raw": "{{baseUrl}}/payments", "host": ["{{baseUrl}}"], "path": ["payments"] }
+          }
+        },
+        { "name": "Open items (partner)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/partners/{{customerId}}/open-items", "host": ["{{baseUrl}}"], "path": ["partners", "{{customerId}}", "open-items"] } } },
+        {
+          "name": "Reconcile (on-account → invoice)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"applications\": [ { \"paymentId\": \"{{paymentId}}\", \"invoiceId\": \"{{invoiceId}}\", \"amountMinor\": 40000 } ]\n}" },
+            "url": { "raw": "{{baseUrl}}/reconcile", "host": ["{{baseUrl}}"], "path": ["reconcile"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Accounting",
+      "item": [
+        { "name": "Journals", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/journals", "host": ["{{baseUrl}}"], "path": ["journals"] } } },
+        { "name": "Ledger (Receivables)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/ledger/{{receivableAccountId}}", "host": ["{{baseUrl}}"], "path": ["ledger", "{{receivableAccountId}}"] } } },
+        { "name": "Sub-ledger (customer)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/subledger/{{customerId}}", "host": ["{{baseUrl}}"], "path": ["subledger", "{{customerId}}"] } } },
+        { "name": "Journal (by id)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/journals/{{journalId}}", "host": ["{{baseUrl}}"], "path": ["journals", "{{journalId}}"] } } },
+        {
+          "name": "Manual Journal (JOURNAL_ENTRY)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"JOURNAL_ENTRY\",\n  \"numberPrefix\": \"JE\",\n  \"date\": 1782900000000,\n  \"memo\": \"Owner adjustment\",\n  \"lines\": [\n    { \"accountCode\": \"1000\", \"drMinor\": 50000, \"crMinor\": 0 },\n    { \"accountCode\": \"3000\", \"drMinor\": 0, \"crMinor\": 50000 }\n  ]\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Trial Balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "pm.test('balanced (Dr = Cr)', () => pm.expect(d.balanced).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/trial-balance", "host": ["{{baseUrl}}"], "path": ["reports", "trial-balance"] } }
+        },
+        { "name": "Aging — receivable", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/aging?direction=receivable", "host": ["{{baseUrl}}"], "path": ["reports", "aging"], "query": [{ "key": "direction", "value": "receivable" }] } } },
+        { "name": "Aging — payable", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/aging?direction=payable", "host": ["{{baseUrl}}"], "path": ["reports", "aging"], "query": [{ "key": "direction", "value": "payable" }] } } },
+        { "name": "P&L — whole farm", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/pnl", "host": ["{{baseUrl}}"], "path": ["reports", "pnl"] } } },
+        { "name": "P&L — per cost centre", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/pnl?costCentreId=cc-layers-a", "host": ["{{baseUrl}}"], "path": ["reports", "pnl"], "query": [{ "key": "costCentreId", "value": "cc-layers-a" }] } } },
+        { "name": "Balance sheet", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('balances', () => pm.expect(pm.response.json().balanced).to.be.true);"] } }], "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/balance-sheet", "host": ["{{baseUrl}}"], "path": ["reports", "balance-sheet"] } } },
+        { "name": "Projects (per cost centre)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/projects", "host": ["{{baseUrl}}"], "path": ["reports", "projects"] } } },
+        { "name": "Dairy per cow", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/dairy-per-cow", "host": ["{{baseUrl}}"], "path": ["reports", "dairy-per-cow"] } } },
+        { "name": "Crop season", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/crop-season", "host": ["{{baseUrl}}"], "path": ["reports", "crop-season"] } } },
+        { "name": "Stock audit", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/reports/stock-audit", "host": ["{{baseUrl}}"], "path": ["reports", "stock-audit"] } } }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        { "name": "Dashboard summary", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/dashboard", "host": ["{{baseUrl}}"], "path": ["dashboard"] } } }
+      ]
+    },
+    {
+      "name": "Assets",
+      "item": [
+        { "name": "Fixed assets", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/fixed-assets", "host": ["{{baseUrl}}"], "path": ["fixed-assets"] } } },
+        {
+          "name": "Register fixed asset",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Water pump\",\n  \"category\": \"equipment\",\n  \"costMinor\": 18000000,\n  \"acquiredAt\": 1782400000000,\n  \"usefulLifeYears\": 5,\n  \"method\": \"straight-line\",\n  \"salvageMinor\": 1800000\n}" },
+            "url": { "raw": "{{baseUrl}}/fixed-assets", "host": ["{{baseUrl}}"], "path": ["fixed-assets"] }
+          }
+        },
+        { "name": "Biological register", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/assets/biological", "host": ["{{baseUrl}}"], "path": ["assets", "biological"] } } },
+        {
+          "name": "Depreciation run (computes + posts)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"DEPRECIATION_RUN\",\n  \"numberPrefix\": \"DEP\",\n  \"date\": 1782400000000,\n  \"memo\": \"Monthly depreciation\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Capitalise fixed asset (FIXED_ASSET_CAP)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"FIXED_ASSET_CAP\",\n  \"numberPrefix\": \"FA\",\n  \"date\": 1782900000000,\n  \"totalMinor\": 18000000,\n  \"memo\": \"Capitalise water pump\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Bio-capitalise animal (BIO_CAPITALISATION)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"BIO_CAPITALISATION\",\n  \"numberPrefix\": \"BIO\",\n  \"date\": 1782900000000,\n  \"costCentreId\": \"cc-herd\",\n  \"totalMinor\": 90000000,\n  \"memo\": \"Register cow Bella\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Appreciation (APPRECIATION_RUN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"APPRECIATION_RUN\",\n  \"numberPrefix\": \"APR\",\n  \"date\": 1782900000000,\n  \"costCentreId\": \"cc-herd\",\n  \"totalMinor\": 5000000,\n  \"memo\": \"Herd fair-value uplift\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Impairment (ASSET_IMPAIRMENT)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"ASSET_IMPAIRMENT\",\n  \"numberPrefix\": \"IMP\",\n  \"date\": 1782900000000,\n  \"costCentreId\": \"cc-herd\",\n  \"totalMinor\": 3000000,\n  \"memo\": \"Sick cow write-down\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Disposal (ASSET_DISPOSAL)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"ASSET_DISPOSAL\",\n  \"numberPrefix\": \"DSP\",\n  \"date\": 1782900000000,\n  \"totalMinor\": 12000000,\n  \"memo\": \"Sell old equipment (proceeds)\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Poultry",
+      "item": [
+        { "name": "Flocks", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/flocks", "host": ["{{baseUrl}}"], "path": ["flocks"] } } },
+        {
+          "name": "Open flock (cc + asset + capitalise)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Layers-2026-D\",\n  \"date\": 1782400000000,\n  \"chickCount\": 1500,\n  \"investmentMinor\": 64000000\n}" },
+            "url": { "raw": "{{baseUrl}}/flock-open", "host": ["{{baseUrl}}"], "path": ["flock-open"] }
+          }
+        },
+        { "name": "Egg records", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/egg-records", "host": ["{{baseUrl}}"], "path": ["egg-records"] } } },
+        {
+          "name": "Egg collection (grows egg register)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"PROD_RECEIPT\",\n  \"numberPrefix\": \"EGG\",\n  \"date\": 1782900000000,\n  \"flockId\": \"fl-a\",\n  \"eggs\": 1010,\n  \"brokenEggs\": 8,\n  \"totalMinor\": 0,\n  \"memo\": \"Egg collection\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Mortality (reduces alive count)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"MORTALITY\",\n  \"numberPrefix\": \"MOR\",\n  \"date\": 1782900000000,\n  \"flockId\": \"fl-a\",\n  \"count\": 12,\n  \"reason\": \"heat stress\",\n  \"totalMinor\": 0,\n  \"memo\": \"Mortality\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dairy",
+      "item": [
+        { "name": "Cows", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/cows", "host": ["{{baseUrl}}"], "path": ["cows"] } } },
+        {
+          "name": "Register animal (cow)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Bella\",\n  \"tag\": \"KE-110\",\n  \"breed\": \"Friesian\",\n  \"status\": \"milking\",\n  \"acquisitionType\": \"bought\",\n  \"rationId\": \"ration-milking\",\n  \"carryingMinor\": 90000000,\n  \"active\": true,\n  \"costCentreId\": \"cc-herd\"\n}" },
+            "url": { "raw": "{{baseUrl}}/cows", "host": ["{{baseUrl}}"], "path": ["cows"] }
+          }
+        },
+        { "name": "Ration templates", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/ration-templates", "host": ["{{baseUrl}}"], "path": ["ration-templates"] } } },
+        {
+          "name": "Record milking (session)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"date\": 1782400000000,\n  \"session\": \"am\",\n  \"lines\": [\n    { \"cowId\": \"cow-1\", \"litresMilli\": 12000 },\n    { \"cowId\": \"cow-2\", \"litresMilli\": 9500 }\n  ]\n}" },
+            "url": { "raw": "{{baseUrl}}/milk-session", "host": ["{{baseUrl}}"], "path": ["milk-session"] }
+          }
+        },
+        {
+          "name": "Feed issue (concentrate FIFO + forage pool)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const d = pm.response.json();", "pm.test('feed cost > 0', () => pm.expect(d.totalMinor).to.be.above(0));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"date\": 1782400000000,\n  \"session\": \"am\",\n  \"silageBatchId\": \"sil-1\",\n  \"forageCostMinor\": 0,\n  \"lines\": [\n    { \"cowId\": \"cow-1\", \"concentrateLines\": [ { \"itemId\": \"i-dairymeal\", \"qtyMilli\": 6000 } ] },\n    { \"cowId\": \"cow-2\", \"concentrateLines\": [ { \"itemId\": \"i-dairymeal\", \"qtyMilli\": 6000 } ] }\n  ]\n}" },
+            "url": { "raw": "{{baseUrl}}/feed-issue", "host": ["{{baseUrl}}"], "path": ["feed-issue"] }
+          }
+        },
+        { "name": "Silage batches", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/silage-batches", "host": ["{{baseUrl}}"], "path": ["silage-batches"] } } },
+        {
+          "name": "Record silage (capitalise)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Napier silage — Jun 2026\",\n  \"startDate\": 1782400000000,\n  \"totalCostMinor\": 12000000,\n  \"periodDays\": 180,\n  \"dailyRateMinor\": 66667,\n  \"perSessionRateMinor\": 33333,\n  \"remainingCostMinor\": 12000000,\n  \"endDate\": 1797952000000,\n  \"active\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/silage-batches", "host": ["{{baseUrl}}"], "path": ["silage-batches"] }
+          }
+        },
+        {
+          "name": "Silage extend (re-spread)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"id\": \"sil-1\",\n  \"extraDays\": 30\n}" },
+            "url": { "raw": "{{baseUrl}}/silage-extend", "host": ["{{baseUrl}}"], "path": ["silage-extend"] }
+          }
+        },
+        { "name": "Milk records", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/milk-records", "host": ["{{baseUrl}}"], "path": ["milk-records"] } } },
+        {
+          "name": "Vaccination (VACCINATION)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"VACCINATION\",\n  \"numberPrefix\": \"VAX\",\n  \"date\": 1782900000000,\n  \"costCentreId\": \"cc-herd\",\n  \"totalMinor\": 45000,\n  \"memo\": \"Herd vaccination\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Service / calving (SERVICE_CALVING)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"SERVICE_CALVING\",\n  \"numberPrefix\": \"SVC\",\n  \"date\": 1782900000000,\n  \"costCentreId\": \"cc-herd\",\n  \"totalMinor\": 30000,\n  \"memo\": \"AI service — Daisy\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Production order (PROD_ORDER)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"PROD_ORDER\",\n  \"numberPrefix\": \"PRO\",\n  \"date\": 1782900000000,\n  \"costCentreId\": \"cc-herd\",\n  \"totalMinor\": 20000,\n  \"memo\": \"Mix dairy ration batch\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "System (audit & period lock)",
+      "item": [
+        { "name": "Audit log", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/audit?limit=50", "host": ["{{baseUrl}}"], "path": ["audit"], "query": [{ "key": "limit", "value": "50" }] } } },
+        { "name": "Period lock (status)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/periods/lock", "host": ["{{baseUrl}}"], "path": ["periods", "lock"] } } },
+        { "name": "Flow settings (get)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/settings/flow", "host": ["{{baseUrl}}"], "path": ["settings", "flow"] } } },
+        {
+          "name": "Flow settings (update — Strict)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"grpoRequiresPo\": true,\n  \"apRequiresGrpo\": true,\n  \"allowPaymentOnAccount\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/settings/flow", "host": ["{{baseUrl}}"], "path": ["settings", "flow"] }
+          }
+        },
+        {
+          "name": "Close period (locks the books)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"PERIOD_CLOSE\",\n  \"numberPrefix\": \"PCL\",\n  \"date\": \"2026-05-31\",\n  \"memo\": \"Close May 2026\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Back-dated post (expect 409 — period closed)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"AR_INVOICE\",\n  \"partnerId\": \"p-neg\",\n  \"date\": \"2026-05-15\",\n  \"totalMinor\": 9999,\n  \"memo\": \"backdated — should be blocked\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Crops",
+      "item": [
+        { "name": "Crop seasons", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/crop-seasons", "host": ["{{baseUrl}}"], "path": ["crop-seasons"] } } },
+        {
+          "name": "Open season (creates cost centre + season)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"CROP_SEASON\",\n  \"numberPrefix\": \"CRP\",\n  \"date\": 1782900000000,\n  \"crop\": \"macadamia\",\n  \"year\": 2027,\n  \"name\": \"Macadamia 2027\",\n  \"totalMinor\": 0,\n  \"memo\": \"Open macadamia 2027 season\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        },
+        {
+          "name": "Farm activity (cost to season)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"docType\": \"FARM_ACTIVITY\",\n  \"numberPrefix\": \"ACT\",\n  \"date\": 1782400000000,\n  \"costCentreId\": \"cc-avocado\",\n  \"totalMinor\": 150000,\n  \"memo\": \"Spraying — avocado\"\n}" },
+            "url": { "raw": "{{baseUrl}}/documents", "host": ["{{baseUrl}}"], "path": ["documents"] }
+          }
+        }
+      ]
+    }
+  ]
+}

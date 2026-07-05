@@ -1,0 +1,69 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1782832082872,
+      "tag": "0000_jittery_butterfly",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1782842866850,
+      "tag": "0001_aromatic_logan",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1782844489480,
+      "tag": "0002_talented_nick_fury",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1782846519608,
+      "tag": "0003_quiet_crusher_hogan",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1782847547767,
+      "tag": "0004_fluffy_amphibian",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1782848944661,
+      "tag": "0005_magenta_talon",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1782894457118,
+      "tag": "0006_friendly_nebula",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1782908656125,
+      "tag": "0007_nifty_gladiator",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1782978025058,
+      "tag": "0008_naive_namora",
+      "breakpoints": true
+    }
+  ]
+}
